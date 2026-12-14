@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&family=Pacifico&display=swap" rel="stylesheet" />
+  <style>
+:root {
+  --bg-1: #ffe9f3;
+  --bg-2: #ffd3e8;
+  --bg-3: #f9c9f5;
+  --card: rgba(255, 255, 255, 0.72);
+  --ink: #7a2e55;
+  --ink-soft: #b0648a;
+  --pink: #ff6fae;
+  --pink-deep: #ff4f98;
+  --pink-light: #ffc2dd;
+  --track: #ffe0ee;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  font-family: 'Fredoka', system-ui, sans-serif;
+  color: var(--ink);
+  background: linear-gradient(145deg, var(--bg-1), var(--bg-2) 55%, var(--bg-3));
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+/* ---------- floating sparkles ---------- */
+.sparkles {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+.sparkles span {
+  position: absolute;
+  left: var(--x);
+  bottom: -3rem;
+  font-size: var(--s);
+  color: var(--pink);
+  opacity: 0;
+  animation: floatUp var(--d) linear var(--delay) infinite;
+}
+@keyframes floatUp {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+  10%  { opacity: 0.45; }
+  90%  { opacity: 0.35; }
+  100% { transform: translateY(-110vh) rotate(360deg); opacity: 0; }
+}
+
+/* ---------- card ---------- */
+.app {
+  position: relative;
+  z-index: 1;
+  width: min(92vw, 380px);
+  padding: 2rem 1.5rem 1.75rem;
+  text-align: center;
+  background: var(--card);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 36px;
+  box-shadow:
+    0 20px 50px rgba(255, 105, 170, 0.25),
+    0 4px 0 rgba(255, 255, 255, 0.8) inset;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-family: 'Pacifico', cursive;
+  font-weight: 400;
+  font-size: 2rem;
+  color: var(--pink-deep);
+  text-shadow: 0 2px 0 #fff;
+}
+.bow { display: inline-block; animation: wiggle 3s ease-in-out infinite; }
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-8deg); }
+  50%      { transform: rotate(8deg); }
+}
+
+/* ---------- ring ---------- */
+.ring-wrap {
+  position: relative;
+  width: 240px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+.ring {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 6px 10px rgba(255, 105, 170, 0.25));
+}
+.ring-track,
+.ring-progress {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.ring-track { stroke: var(--track); }
+.ring-progress {
+  stroke: url(#pinkGrad);
+  stroke-dasharray: 552.92;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.3s linear;
+}
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+}
+.display {
+  font-size: 3.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+.mascot {
+  font-size: 1.6rem;
+  transition: transform 0.3s;
+}
+.app.running .mascot { animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50%      { transform: translateY(-6px) rotate(6deg); }
+}
+
+.status {
+  min-height: 1.5rem;
+  margin: 1rem 0 1.25rem;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+}
+
+/* ---------- buttons ---------- */
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.btn {
+  font: inherit;
+  font-weight: 500;
+  font-size: 1rem;
+  padding: 0.65rem 1.4rem;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.03); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 3px; }
+
+.btn-primary {
+  color: #fff;
+  background: linear-gradient(135deg, #ff8fc2, var(--pink-deep));
+  box-shadow: 0 6px 16px rgba(255, 79, 152, 0.4);
+}
+.btn-soft {
+  color: var(--pink-deep);
+  background: #fff;
+  border-color: var(--pink-light);
+}
+.btn-ghost {
+  color: var(--ink-soft);
+  background: transparent;
+  border-color: var(--pink-light);
+}
+
+/* ---------- summary ---------- */
+.summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 0.5rem;
+  background: rgba(255, 255, 255, 0.75);
+  border: 2px dashed var(--pink-light);
+  border-radius: 20px;
+}
+.stat-label { font-size: 0.8rem; color: var(--ink-soft); letter-spacing: 0.05em; text-transform: uppercase; }
+.stat-value { font-size: 1.4rem; font-weight: 600; color: var(--pink-deep); }
+
+/* ---------- celebration ---------- */
+.app.done { animation: pop 0.6s ease; }
+@keyframes pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.04) rotate(-1deg); }
+  70%  { transform: scale(0.99) rotate(1deg); }
+  100% { transform: scale(1); }
+}
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.confetti span {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  font-size: 1.4rem;
+  animation: burst 1.8s ease-out forwards;
+}
+@keyframes burst {
+  0%   { transform: translate(-50%, 0) scale(0.4); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), var(--dy)) scale(1.1) rotate(var(--rot)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sparkles, .confetti { display: none; }
+  .bow, .app.running .mascot, .app.done { animation: none; }
+  .ring-progress, .btn { transition: none; }
+}
+
+/* ---------- focus length picker ---------- */
+.length { margin-top: 1.1rem; display: grid; gap: 0.6rem; justify-items: center; }
+.length.locked { opacity: 0.55; }
+.stepper { display: flex; align-items: center; gap: 0.6rem; }
+.step-btn {
+  width: 2.4rem; height: 2.4rem;
+  font: inherit; font-size: 1.4rem; line-height: 1;
+  color: var(--pink-deep); background: #fff;
+  border: 2px solid var(--pink-light); border-radius: 50%;
+  cursor: pointer; transition: transform 0.15s;
+}
+.step-btn:hover:not(:disabled) { transform: scale(1.1); }
+.step-btn:disabled, .preset:disabled, #minutes:disabled { cursor: not-allowed; }
+.step-btn:focus-visible, .preset:focus-visible, #minutes:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px; }
+.minutes-field {
+  display: flex; align-items: baseline; gap: 0.3rem;
+  padding: 0.25rem 0.9rem;
+  background: #fff; border: 2px solid var(--pink-light); border-radius: 999px;
+  color: var(--ink-soft);
+}
+#minutes {
+  width: 3.2rem; border: 0; background: transparent; text-align: center;
+  font: inherit; font-size: 1.4rem; font-weight: 600; color: var(--pink-deep);
+  -moz-appearance: textfield;
+}
+#minutes::-webkit-outer-spin-button, #minutes::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#minutes:focus { outline: none; }
+.presets { display: flex; gap: 0.4rem; }
+.preset {
+  font: inherit; font-size: 0.85rem; padding: 0.2rem 0.8rem;
+  color: var(--ink-soft); background: rgba(255,255,255,0.7);
+  border: 2px dashed var(--pink-light); border-radius: 999px; cursor: pointer;
+}
+.preset.active { color: #fff; background: var(--pink); border-style: solid; border-color: var(--pink); }
+
+</style>
+</head>
+<body>
+  <div class="sparkles" aria-hidden="true">
+    <span style="--x: 8%;  --d: 14s; --s: 1.4rem; --delay: 0s">✿</span>
+    <span style="--x: 22%; --d: 18s; --s: 1rem;   --delay: 3s">♡</span>
+    <span style="--x: 36%; --d: 16s; --s: 1.2rem; --delay: 6s">✦</span>
+    <span style="--x: 52%; --d: 20s; --s: 1.6rem; --delay: 1s">✿</span>
+    <span style="--x: 66%; --d: 15s; --s: 1rem;   --delay: 8s">♡</span>
+    <span style="--x: 78%; --d: 19s; --s: 1.3rem; --delay: 4s">✦</span>
+    <span style="--x: 90%; --d: 17s; --s: 1.5rem; --delay: 10s">✿</span>
+    <span style="--x: 45%; --d: 22s; --s: 0.9rem; --delay: 12s">♡</span>
+  </div>
+
+  <main class="app" id="app">
+    <h1>Study Timer <span class="bow" aria-hidden="true">🎀</span></h1>
+
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="pinkGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ff9ccb" />
+            <stop offset="100%" stop-color="#ff5fa8" />
+          </linearGradient>
+        </defs>
+        <circle class="ring-track" cx="100" cy="100" r="88" />
+        <circle id="ring" class="ring-progress" cx="100" cy="100" r="88" />
+      </svg>
+      <div class="ring-center">
+        <div id="display" class="display" role="timer">25:00</div>
+        <div class="mascot" aria-hidden="true">🌸</div>
+      </div>
+    </div>
+
+    <div id="length" class="length">
+      <div class="stepper">
+        <button id="minus" class="step-btn" aria-label="Decrease minutes by 5">−</button>
+        <label class="minutes-field">
+          <input id="minutes" type="number" min="1" max="180" step="1" value="25" inputmode="numeric" aria-label="Focus length in minutes" />
+          <span>min</span>
+        </label>
+        <button id="plus" class="step-btn" aria-label="Increase minutes by 5">+</button>
+      </div>
+      <div class="presets">
+        <button class="preset" data-min="15">15</button>
+        <button class="preset" data-min="25">25</button>
+        <button class="preset" data-min="45">45</button>
+        <button class="preset" data-min="60">60</button>
+      </div>
+    </div>
+
+    <p id="status" class="status" aria-live="polite">Ready when you are ✨</p>
+
+    <div class="controls">
+      <button id="start" class="btn btn-primary">Start</button>
+      <button id="pause" class="btn btn-soft">Pause</button>
+      <button id="reset" class="btn btn-ghost">Reset</button>
+    </div>
+
+    <div class="summary">
+      <div class="stat">
+        <span class="stat-label">Today</span>
+        <span id="today" class="stat-value">0m</span>
+      </div>
+      <div class="stat">
+        <span class="stat-label">All time</span>
+        <span id="alltime" class="stat-value">0m</span>
+      </div>
+    </div>
+
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+  </main>
+  <script>
+const DEFAULT_MINUTES = 25;
+const MIN_MINUTES = 1;
+const MAX_MINUTES = 180;
+let durationMs = DEFAULT_MINUTES * 60 * 1000;
+const RING_CIRCUMFERENCE = 2 * Math.PI * 88;
+const MIN_PARTIAL_MS = 60 * 1000; // partial sessions shorter than this aren't saved
+
+const app = document.getElementById('app');
+const display = document.getElementById('display');
+const ring = document.getElementById('ring');
+const statusEl = document.getElementById('status');
+const todayEl = document.getElementById('today');
+const allEl = document.getElementById('alltime');
+const confettiEl = document.getElementById('confetti');
+const startBtn = document.getElementById('start');
+const pauseBtn = document.getElementById('pause');
+const resetBtn = document.getElementById('reset');
+const lengthEl = document.getElementById('length');
+const minutesInput = document.getElementById('minutes');
+const minusBtn = document.getElementById('minus');
+const plusBtn = document.getElementById('plus');
+const presetBtns = Array.from(document.querySelectorAll('.preset'));
+
+let remaining = durationMs;
+let targetEnd = null;     // timestamp when the running session ends
+let runStartedAt = null;  // when the current run (since last start) began
+let studiedMs = 0;        // time studied in this round before the current run
+let intervalId = null;
+let audioCtx = null;
+
+const FOCUS_MESSAGES = [
+  "You're doing amazing, sweetie 🌸",
+  'Little steps, big magic ✨',
+  'Focus mode: activated 💖',
+  'Almost blooming, keep going 🌷',
+  'Soft brain, strong heart 🎀',
+];
+
+/* ---------- helpers ---------- */
+
+function isRunning() {
+  return targetEnd !== null;
+}
+
+function fmt(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = String(Math.floor(total / 60)).padStart(2, '0');
+  const s = String(total % 60).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+function fmtDuration(minutes) {
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+function setStatus(text) {
+  statusEl.textContent = text;
+}
+
+function randomFocusMessage() {
+  return FOCUS_MESSAGES[Math.floor(Math.random() * FOCUS_MESSAGES.length)];
+}
+
+/* ---------- storage (safe against corrupt/blocked storage) ---------- */
+
+function loadSessions() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem('sessions') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSessions(sessions) {
+  try {
+    localStorage.setItem('sessions', JSON.stringify(sessions));
+  } catch {
+    // storage full or blocked: the timer still works, it just won't persist
+  }
+}
+
+function newId() {
+  return crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function logStudy(ms) {
+  const sessions = loadSessions();
+  sessions.push({
+    id: newId(),
+    durationMinutes: Math.round((ms / 60000) * 100) / 100,
+    completedAt: new Date().toISOString(),
+  });
+  saveSessions(sessions);
+  updateSummary();
+}
+
+function updateSummary() {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  let today = 0;
+  let all = 0;
+  for (const s of loadSessions()) {
+    const minutes = Number(s.durationMinutes) || 0;
+    all += minutes;
+    if (new Date(s.completedAt) >= startOfToday) today += minutes;
+  }
+  todayEl.textContent = fmtDuration(today);
+  allEl.textContent = fmtDuration(all);
+}
+
+/* ---------- rendering ---------- */
+
+/* ---------- adjustable focus length ---------- */
+
+function clampMinutes(value) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return DEFAULT_MINUTES;
+  return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, n));
+}
+
+function setMinutes(value, { persist = true } = {}) {
+  const minutes = clampMinutes(value);
+  durationMs = minutes * 60 * 1000;
+  remaining = durationMs;
+  minutesInput.value = minutes;
+  if (persist) {
+    try { localStorage.setItem('focusMinutes', String(minutes)); } catch { /* ignore */ }
+  }
+  presetBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.min) === minutes));
+  render();
+}
+
+function loadMinutes() {
+  try {
+    const saved = localStorage.getItem('focusMinutes');
+    if (saved !== null) return clampMinutes(saved);
+  } catch { /* ignore */ }
+  return DEFAULT_MINUTES;
+}
+
+function render() {
+  const text = fmt(remaining);
+  const running = isRunning();
+  const locked = running || studiedMs > 0 || remaining !== durationMs;
+  minutesInput.disabled = locked;
+  minusBtn.disabled = locked;
+  plusBtn.disabled = locked;
+  presetBtns.forEach((b) => { b.disabled = locked; });
+  lengthEl.classList.toggle('locked', locked);
+  display.textContent = text;
+  ring.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - remaining / durationMs);
+  document.title = running ? `${text} · Study Timer` : 'Study Timer';
+  app.classList.toggle('running', running);
+  startBtn.disabled = running;
+  pauseBtn.disabled = !running;
+  resetBtn.disabled = !running && remaining === durationMs && studiedMs === 0;
+}
+
+/* ---------- timer ---------- */
+
+function tick() {
+  if (!isRunning()) return;
+  remaining = targetEnd - Date.now();
+  if (remaining <= 0) {
+    complete();
+    return;
+  }
+  render();
+}
+
+function stopClock() {
+  clearInterval(intervalId);
+  intervalId = null;
+  if (runStartedAt !== null) {
+    studiedMs += Math.min(Date.now(), targetEnd) - runStartedAt;
+    runStartedAt = null;
+  }
+  targetEnd = null;
+}
+
+function start() {
+  if (isRunning()) return;
+  if (remaining <= 0) remaining = durationMs;
+  prepareAlerts();
+  const now = Date.now();
+  runStartedAt = now;
+  targetEnd = now + remaining;
+  // setInterval (unlike requestAnimationFrame) keeps firing in background tabs
+  intervalId = setInterval(tick, 250);
+  setStatus(randomFocusMessage());
+  render();
+}
+
+function pause() {
+  if (!isRunning()) return;
+  remaining = Math.max(0, targetEnd - Date.now());
+  stopClock();
+  setStatus('Paused. Sip some tea 🍵');
+  render();
+}
+
+function reset() {
+  if (isRunning()) {
+    remaining = Math.max(0, targetEnd - Date.now());
+    stopClock();
+  }
+  const savedMs = studiedMs;
+  if (savedMs >= MIN_PARTIAL_MS) {
+    logStudy(savedMs);
+    setStatus(`Saved ${fmtDuration(savedMs / 60000)} of study 💕`);
+  } else {
+    setStatus('Ready when you are ✨');
+  }
+  studiedMs = 0;
+  remaining = durationMs;
+  render();
+}
+
+function complete() {
+  stopClock();
+  logStudy(studiedMs);
+  studiedMs = 0;
+  remaining = durationMs; // so pressing Start again begins a fresh session
+  setStatus('Session complete! You bloomed 🌸');
+  render();
+  celebrate();
+  chime();
+  notifyDone();
+}
+
+/* ---------- delight: confetti, chime, notification ---------- */
+
+function celebrate() {
+  const bits = ['💖', '🌸', '✨', '🎀', '💕', '🌷'];
+  confettiEl.textContent = '';
+  for (let i = 0; i < 16; i++) {
+    const span = document.createElement('span');
+    span.textContent = bits[i % bits.length];
+    const angle = (Math.PI * 2 * i) / 16;
+    const dist = 110 + Math.random() * 80;
+    span.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+    span.style.setProperty('--dy', `${Math.sin(angle) * dist - 30}px`);
+    span.style.setProperty('--rot', `${Math.round(Math.random() * 360 - 180)}deg`);
+    confettiEl.appendChild(span);
+  }
+  app.classList.remove('done');
+  void app.offsetWidth; // restart the animation
+  app.classList.add('done');
+  setTimeout(() => {
+    confettiEl.textContent = '';
+    app.classList.remove('done');
+  }, 2200);
+}
+
+function prepareAlerts() {
+  try {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  } catch {
+    // alerts are a nice-to-have; ignore failures
+  }
+}
+
+function chime() {
+  if (!audioCtx) return;
+  try {
+    const notes = [659.25, 830.61, 987.77, 1318.51]; // a sparkly E major arpeggio
+    notes.forEach((freq, i) => {
+      const t = audioCtx.currentTime + i * 0.16;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + 0.75);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+function notifyDone() {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification('Session complete 🌸', {
+        body: 'Time for a little break. You earned it!',
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+/* ---------- wiring ---------- */
+
+minusBtn.addEventListener('click', () => setMinutes(Number(minutesInput.value) - 5 < MIN_MINUTES ? MIN_MINUTES : Number(minutesInput.value) - 5));
+plusBtn.addEventListener('click', () => setMinutes(Number(minutesInput.value) + 5));
+minutesInput.addEventListener('change', () => setMinutes(minutesInput.value));
+minutesInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { setMinutes(minutesInput.value); minutesInput.blur(); }
+});
+presetBtns.forEach((b) => b.addEventListener('click', () => setMinutes(b.dataset.min)));
+
+startBtn.addEventListener('click', start);
+pauseBtn.addEventListener('click', pause);
+resetBtn.addEventListener('click', reset);
+
+// Catch up immediately when the tab becomes visible again
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    tick();
+    updateSummary();
+  }
+});
+
+// Keep "Today" correct if the page stays open past midnight
+setInterval(updateSummary, 60 * 1000);
+
+setMinutes(loadMinutes(), { persist: false });
+updateSummary();
+
+</script>
+</body>
+</html>
